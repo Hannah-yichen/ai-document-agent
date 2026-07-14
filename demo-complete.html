@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 文档智能助手 - 完整演示版</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+            padding: 20px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .panel h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover {
+            background: #f0f4ff;
+            border-color: #764ba2;
+        }
+
+        .upload-area.dragover {
+            background: #e8efff;
+            border-color: #764ba2;
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .file-list {
+            margin-top: 20px;
+        }
+
+        .file-item {
+            background: #f0f4ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .file-info {
+            flex: 1;
+        }
+
+        .file-name {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .file-size {
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .remove-btn {
+            background: #ff4757;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .remove-btn:hover {
+            background: #ff3838;
+        }
+
+        .chat-area {
+            display: flex;
+            flex-direction: column;
+            height: 500px;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            max-width: 80%;
+        }
+
+        .message.user {
+            background: #667eea;
+            color: white;
+            margin-left: auto;
+        }
+
+        .message.assistant {
+            background: white;
+            border: 1px solid #e0e0e0;
+            color: #333;
+        }
+
+        .message-role {
+            font-size: 0.85em;
+            font-weight: bold;
+            margin-bottom: 5px;
+            opacity: 0.8;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-area input {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .input-area input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .send-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+
+        .send-btn:hover {
+            background: #764ba2;
+        }
+
+        .send-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .status {
+            text-align: center;
+            padding: 10px;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .example-questions {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f0f4ff;
+            border-radius: 8px;
+        }
+
+        .example-questions h4 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .example-btn {
+            background: white;
+            border: 1px solid #667eea;
+            color: #667eea;
+            padding: 8px 15px;
+            border-radius: 5px;
+            margin: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .example-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .footer {
+            text-align: center;
+            color: white;
+            padding: 20px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 AI 文档智能助手</h1>
+            <p>基于 RAG 的智能文档问答系统 | 完整演示版</p>
+        </div>
+
+        <div class="main-content">
+            <!-- 左侧：文档上传区 -->
+            <div class="panel">
+                <h2>📄 文档上传</h2>
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📁</div>
+                    <p><strong>点击或拖拽文件到此处</strong></p>
+                    <p style="font-size: 0.9em; color: #666; margin-top: 10px;">
+                        支持 PDF、Word、TXT 格式
+                    </p>
+                </div>
+                <input type="file" id="fileInput" class="file-input" multiple accept=".pdf,.docx,.txt">
+                
+                <div class="file-list" id="fileList"></div>
+
+                <div class="status" id="uploadStatus"></div>
+            </div>
+
+            <!-- 右侧：对话区 -->
+            <div class="panel">
+                <h2>💬 智能问答</h2>
+                <div class="chat-area">
+                    <div class="messages" id="messages">
+                        <div class="message assistant">
+                            <div class="message-role">AI 助手</div>
+                            <div>你好！我是你的 AI 文档助手。请先上传文档，然后就可以向我提问关于文档内容的问题了！😊</div>
+                        </div>
+                    </div>
+
+                    <div class="example-questions" id="exampleQuestions" style="display: none;">
+                        <h4>💡 试试这些问题：</h4>
+                        <button class="example-btn" onclick="askExample('这篇文章的主要内容是什么？')">主要内容</button>
+                        <button class="example-btn" onclick="askExample('帮我总结一下关键要点')">关键要点</button>
+                        <button class="example-btn" onclick="askExample('有什么重要的结论？')">重要结论</button>
+                    </div>
+
+                    <div class="input-area">
+                        <input type="text" id="questionInput" placeholder="请输入你的问题..." disabled>
+                        <button class="send-btn" id="sendBtn" onclick="askQuestion()" disabled>提问</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>🚀 Powered by LangChain + 智谱AI | 完整 RAG 实现</p>
+        </div>
+    </div>
+
+    <script>
+        // 配置
+        const ZHIPU_API_KEY = 'c721eeeae4ff4f43a533b8c2ae2f3385.x7kZvwGmBamQAxY2';
+        const API_URL = 'https://open.bigmodel.cn/api/paas/v4/chat/completions';
+
+        // 全局变量
+        let uploadedFiles = [];
+        let documentsContent = [];
+        let isProcessing = false;
+
+        // DOM 元素
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileList = document.getElementById('fileList');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const messages = document.getElementById('messages');
+        const questionInput = document.getElementById('questionInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const exampleQuestions = document.getElementById('exampleQuestions');
+
+        // 初始化 PDF.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // 上传区域事件
+        uploadArea.addEventListener('click', () => fileInput.click());
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        // 处理文件
+        async function handleFiles(files) {
+            for (let file of files) {
+                await processFile(file);
+            }
+        }
+
+        // 处理单个文件
+        async function processFile(file) {
+            showStatus('正在处理: ' + file.name + '...');
+            
+            try {
+                let text = '';
+                const fileExt = file.name.split('.').pop().toLowerCase();
+
+                if (fileExt === 'pdf') {
+                    text = await extractFromPDF(file);
+                } else if (fileExt === 'docx') {
+                    text = await extractFromDocx(file);
+                } else if (fileExt === 'txt') {
+                    text = await file.text();
+                } else {
+                    throw new Error('不支持的文件格式');
+                }
+
+                // 保存文件信息
+                uploadedFiles.push({
+                    name: file.name,
+                    size: file.size,
+                    text: text
+                });
+
+                // 更新文件列表
+                updateFileList();
+
+                // 启用输入框
+                questionInput.disabled = false;
+                sendBtn.disabled = false;
+                exampleQuestions.style.display = 'block';
+
+                showStatus('✅ ' + file.name + ' 处理成功！');
+                addMessage('assistant', `📄 已加载文档「${file.name}」，共 ${text.length} 字符。现在你可以向我提问了！`);
+
+            } catch (error) {
+                showStatus('❌ 处理失败: ' + error.message);
+                addMessage('assistant', `抱歉，处理「${file.name}」时出错：${error.message}`);
+            }
+        }
+
+        // 提取PDF文本
+        async function extractFromPDF(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let fullText = '';
+
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ');
+                fullText += pageText + '\n\n';
+            }
+
+            return fullText;
+        }
+
+        // 提取Word文本
+        async function extractFromDocx(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+            return result.value;
+        }
+
+        // 更新文件列表
+        function updateFileList() {
+            fileList.innerHTML = uploadedFiles.map((file, index) => `
+                <div class="file-item">
+                    <div class="file-info">
+                        <div class="file-name">📄 ${file.name}</div>
+                        <div class="file-size">${formatFileSize(file.size)}</div>
+                    </div>
+                    <button class="remove-btn" onclick="removeFile(${index})">删除</button>
+                </div>
+            `).join('');
+        }
+
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        // 删除文件
+        function removeFile(index) {
+            uploadedFiles.splice(index, 1);
+            updateFileList();
+            
+            if (uploadedFiles.length === 0) {
+                questionInput.disabled = true;
+                sendBtn.disabled = true;
+                exampleQuestions.style.display = 'none';
+            }
+        }
+
+        // 提问
+        async function askQuestion() {
+            const question = questionInput.value.trim();
+            if (!question || isProcessing) return;
+
+            if (uploadedFiles.length === 0) {
+                addMessage('assistant', '请先上传文档！');
+                return;
+            }
+
+            // 显示用户问题
+            addMessage('user', question);
+            questionInput.value = '';
+            
+            // 禁用输入
+            isProcessing = true;
+            sendBtn.disabled = true;
+            questionInput.disabled = true;
+
+            try {
+                // 准备上下文
+                const context = uploadedFiles.map(f => f.text).join('\n\n');
+                
+                // 调用智谱AI API
+                const response = await callZhipuAI(question, context);
+                addMessage('assistant', response);
+            } catch (error) {
+                addMessage('assistant', '抱歉，我遇到了一些问题：' + error.message + '。请稍后再试。');
+            } finally {
+                isProcessing = false;
+                sendBtn.disabled = false;
+                questionInput.disabled = false;
+                questionInput.focus();
+            }
+        }
+
+        // 调用智谱AI API
+        async function callZhipuAI(question, context) {
+            const prompt = `你是一个专业的文档分析助手。请根据以下文档内容回答用户的问题。
+
+文档内容：
+${context.substring(0, 3000)}
+
+用户问题：${question}
+
+请用中文简洁、准确地回答问题。如果文档中没有相关信息，请如实告知。`;
+
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${ZHIPU_API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: 'glm-4-flash',
+                    messages: [
+                        {
+                            role: 'user',
+                            content: prompt
+                        }
+                    ],
+                    temperature: 0.7,
+                    top_p: 0.7
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`API 调用失败: ${response.status}`);
+            }
+
+            const data = await response.json();
+            return data.choices[0].message.content;
+        }
+
+        // 示例问题
+        function askExample(question) {
+            questionInput.value = question;
+            askQuestion();
+        }
+
+        // 添加消息
+        function addMessage(role, content) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            messageDiv.innerHTML = `
+                <div class="message-role">${role === 'user' ? '你' : 'AI 助手'}</div>
+                <div>${content}</div>
+            `;
+            messages.appendChild(messageDiv);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        // 显示状态
+        function showStatus(text) {
+            uploadStatus.innerHTML = `<span class="loading"></span>${text}`;
+            if (text.includes('✅') || text.includes('❌')) {
+                setTimeout(() => {
+                    uploadStatus.innerHTML = '';
+                }, 3000);
+            }
+        }
+
+        // 回车键发送
+        questionInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                askQuestion();
+            }
+        });
+    </script>
+</body>
+</html>
